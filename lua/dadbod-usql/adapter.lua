@@ -31,26 +31,28 @@ local default_dialect = { limit = "limit %d", quote = { '"', '"' } }
 -- Other drivers take the default one.
 ---@type table<string, DadbodUsql.Dialect>
 local dialects = {}
-vim.iter(pairs {
-  ["sqlserver ms mssql azuresql adodb ad ado oleodbc oo ole tds ax ase sapase"] = {
-    top = "top %d",
-    quote = { "[", "]" },
-  },
-  ["firebirdsql fb firebird"] = { top = "first %d", quote = { '"', '"' } },
-  ["oracle or ora oci oci8 odpi odpi-c"] = {
-    limit = "fetch first %d rows only",
-    quote = { '"', '"' },
-  },
-  [table.concat({
-    "mysql my maria aurora mariadb percona memsql me tidb ti vitess vt",
-    "mymysql zm mymy clickhouse ch bigquery bq databricks br brick bricks",
-    "databrick hive hi hive2 impala im spanner sp maxcompute mc",
-  }, " ")] = { limit = "limit %d", quote = { "`", "`" } },
-}):each(function(schemes, dialect)
-  vim.iter(vim.split(schemes, " ")):each(function(scheme)
-    dialects[scheme] = dialect
+vim
+  .iter(pairs {
+    ["sqlserver ms mssql azuresql adodb ad ado oleodbc oo ole tds ax ase sapase"] = {
+      top = "top %d",
+      quote = { "[", "]" },
+    },
+    ["firebirdsql fb firebird"] = { top = "first %d", quote = { '"', '"' } },
+    ["oracle or ora oci oci8 odpi odpi-c"] = {
+      limit = "fetch first %d rows only",
+      quote = { '"', '"' },
+    },
+    [table.concat({
+      "mysql my maria aurora mariadb percona memsql me tidb ti vitess vt",
+      "mymysql zm mymy clickhouse ch bigquery bq databricks br brick bricks",
+      "databrick hive hi hive2 impala im spanner sp maxcompute mc",
+    }, " ")] = { limit = "limit %d", quote = { "`", "`" } },
+  })
+  :each(function(schemes, dialect)
+    vim.iter(vim.split(schemes, " ")):each(function(scheme)
+      dialects[scheme] = dialect
+    end)
   end)
-end)
 
 ---@param url string
 ---@return DadbodUsql.Dialect
