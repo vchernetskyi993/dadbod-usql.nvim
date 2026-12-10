@@ -18,6 +18,7 @@ jobs:
       - name: Install selene
         run: |
           curl -sSfL -o selene.zip https://github.com/Kampfkarren/selene/releases/download/0.33.0/selene-0.33.0-linux.zip
+          mkdir -p "$HOME/.local/bin"
           unzip -q selene.zip -d "$HOME/.local/bin"
           rm selene.zip
           chmod +x "$HOME/.local/bin/selene"
