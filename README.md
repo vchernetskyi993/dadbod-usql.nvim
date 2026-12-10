@@ -95,13 +95,14 @@ require("dadbod-usql").setup {
 
 vim-dadbod-ui looks up table helpers by URL scheme, which is `usql` whatever database is behind it, so its per-database helpers don't apply. This plugin adds helpers that work on any database through usql:
 
-| Helper     | Query                                                         | Shows                                                                            |
-| ---------- | ------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `List`     | `select {usql_top} * from {usql_quote {table}} {usql_limit};` | first `list_limit` rows                                                          |
-| `Count`    | `select count(*) from {usql_quote {table}};`                  | row count                                                                        |
-| `Describe` | `\d+ {table}`                                                 | columns, indexes and, where the driver reports them, foreign keys and references |
+- `List`: first `list_limit` rows.
+- `Count`: row count.
+- `Describe`: columns, indexes and, where the driver reports them, foreign keys and references.
 
-Before running a query the adapter replaces these placeholders with the database's syntax, picked from the usql driver in the URL.
+Their queries use placeholders that the adapter replaces with the database's syntax, picked from the usql driver in the URL. Use them in your own helpers too:
+
+- `{usql_top}`, `{usql_limit}`: the row limit, before or after the query (`top 200`, `limit 200`, …).
+- `{usql_quote name}`: `name` quoted, part by part for `schema.table`.
 
 ## Notes
 

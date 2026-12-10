@@ -1,0 +1,25 @@
+name: docs
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - README.md
+      - .github/workflows/docs.yml
+
+permissions:
+  contents: write
+
+jobs:
+  vimdoc:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: kdheepak/panvimdoc@v6.2.0
+        with:
+          vimdoc: dadbod-usql
+          version: "NVIM v0.10.0"
+      - uses: stefanzweifel/git-auto-commit-action@v7
+        with:
+          commit_message: "docs: generate vimdoc"
+          file_pattern: doc/*.txt
