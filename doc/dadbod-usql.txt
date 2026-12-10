@@ -1,0 +1,163 @@
+*dadbod-usql.txt*
+                             For NVIM v0.10.0    Last change: 2026 December 10
+
+==============================================================================
+Table of Contents                              *dadbod-usql-table-of-contents*
+
+1. dadbod-usql.nvim                             |dadbod-usql-dadbod-usql.nvim|
+  - Requirements                   |dadbod-usql-dadbod-usql.nvim-requirements|
+  - Installation                   |dadbod-usql-dadbod-usql.nvim-installation|
+  - Usage                                 |dadbod-usql-dadbod-usql.nvim-usage|
+  - Configuration                 |dadbod-usql-dadbod-usql.nvim-configuration|
+  - Table helpers                 |dadbod-usql-dadbod-usql.nvim-table-helpers|
+  - Notes                                 |dadbod-usql-dadbod-usql.nvim-notes|
+  - License                             |dadbod-usql-dadbod-usql.nvim-license|
+
+==============================================================================
+1. dadbod-usql.nvim                             *dadbod-usql-dadbod-usql.nvim*
+
+usql <https://github.com/xo/usql> adapter for vim-dadbod
+<https://github.com/tpope/vim-dadbod>: one adapter for every database usql
+speaks, including the ones vim-dadbod has no adapter for.
+
+- `usql:` connection URLs for `:DB`, vim-dadbod-ui <https://github.com/kristijanhusak/vim-dadbod-ui> and vim-dadbod-completion <https://github.com/kristijanhusak/vim-dadbod-completion> (table names).
+- Switchable result format: `plain` (usql’s tables), `json` or `csv`. JSON results are indented with `jq`, when installed, and highlighted as JSON.
+
+
+REQUIREMENTS                       *dadbod-usql-dadbod-usql.nvim-requirements*
+
+- Neovim 0.10+
+- vim-dadbod <https://github.com/tpope/vim-dadbod>
+- usql <https://github.com/xo/usql>
+- optional: jq <https://jqlang.org/> to indent JSON results; without it they are printed as usql prints them, one line per result set
+- optional: the `json` treesitter parser to highlight JSON results
+
+
+INSTALLATION                       *dadbod-usql-dadbod-usql.nvim-installation*
+
+With lazy.nvim <https://github.com/folke/lazy.nvim>, as a dependency of
+vim-dadbod (or vim-dadbod-ui), so it is on `'runtimepath'` when a `usql:` URL
+is used:
+
+>lua
+    {
+      "vchernetskyi993/dadbod-usql.nvim",
+      dependencies = {
+        "tpope/vim-dadbod",
+      },
+    }
+<
+
+No `setup()` call is needed.
+
+
+USAGE                                     *dadbod-usql-dadbod-usql.nvim-usage*
+
+Prefix a usql URL with `usql:`:
+
+>vim
+    :DB usql:sqlserver://user@host/db select 1;
+<
+
+>lua
+    vim.g.dbs = {
+      { name = "reports", url = "usql:clickhouse://user@host:9000/reports" },
+    }
+<
+
+Queries run with `--no-password`, so keep passwords in `~/.usqlpass` (see
+usql’s docs). `:DB usql:...` without a query opens an interactive usql, which
+can ask for one.
+
+Terminate statements with `;` (or `\g`): usql runs a query file like a script
+and silently skips an unterminated last statement.
+
+
+RESULT FORMAT ~
+
+>vim
+    :UsqlFormat        " pick one
+    :UsqlFormat json
+<
+
+>lua
+    require("dadbod-usql").pick_format()
+    require("dadbod-usql").set_format("csv")
+    require("dadbod-usql").format() -- current one
+<
+
+The format applies to queries run afterwards.
+
+
+DATABASE ~
+
+Switch the current buffer to another database on the same server, keeping its
+connection. The connection’s URL can also leave the database out
+(`usql:sqlserver://user@host`), to pick one per buffer:
+
+>vim
+    :UsqlDatabase          " pick one of the server's databases
+    :UsqlDatabase reports
+<
+
+>lua
+    require("dadbod-usql").pick_database()
+    require("dadbod-usql").pick_database("reports")
+<
+
+It switches the buffer’s `b:db` by replacing the last path segment of its
+URL, sets `b:db_name` to the database (e.g. for a statusline), and refreshes
+vim-dadbod-completion
+<https://github.com/kristijanhusak/vim-dadbod-completion>, when installed.
+Databases are listed with usql’s `\l`, so only on drivers that support it
+(e.g. PostgreSQL, SQL Server); on others usql’s error is shown.
+
+Not supported, as the path isn’t the database there: Oracle (service name),
+SQLite and DuckDB (file), and SQL Server URLs with a `database` parameter,
+which takes precedence over the path.
+
+
+CONFIGURATION                     *dadbod-usql-dadbod-usql.nvim-configuration*
+
+Defaults:
+
+>lua
+    require("dadbod-usql").setup {
+      format = "plain", -- "plain" | "json" | "csv"
+      pretty_json = true, -- indent JSON results with jq, when installed
+      list_limit = 200, -- rows of the List table helper
+    }
+<
+
+
+TABLE HELPERS                     *dadbod-usql-dadbod-usql.nvim-table-helpers*
+
+vim-dadbod-ui looks up table helpers by URL scheme, which is `usql` whatever
+database is behind it, so its per-database helpers don’t apply. This plugin
+adds helpers that work on any database through usql:
+
+- `List`: first `list_limit` rows.
+- `Count`: row count.
+- `Describe`: columns, indexes and, where the driver reports them, foreign keys and references.
+
+Their queries use placeholders that the adapter replaces with the database’s
+syntax, picked from the usql driver in the URL. Use them in your own helpers
+too:
+
+- `{usql_top}`, `{usql_limit}`: the row limit, before or after the query (`top 200`, `limit 200`, …).
+- `{usql_quote name}`: `name` quoted, part by part for `schema.table`.
+
+
+NOTES                                     *dadbod-usql-dadbod-usql.nvim-notes*
+
+- Results keep vim-dadbod’s `.dbout` files, so vim-dadbod-ui’s result features keep working; JSON highlighting is switched on per result instead of through the file type.
+- Tables, views and materialized views come from usql’s `\d`, as `schema.name`. vim-dadbod-ui doesn’t know usql’s schemas, so the drawer lists them flat.
+
+
+LICENSE                                 *dadbod-usql-dadbod-usql.nvim-license*
+
+MIT
+
+Generated by panvimdoc <https://github.com/kdheepak/panvimdoc>
+
+vim:tw=78:ts=8:noet:ft=help:norl:
