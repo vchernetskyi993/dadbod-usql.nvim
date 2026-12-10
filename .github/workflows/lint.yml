@@ -22,4 +22,6 @@ jobs:
           rm selene.zip
           chmod +x "$HOME/.local/bin/selene"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Install lizard
+        run: pipx install lizard==1.26.1
       - run: make check

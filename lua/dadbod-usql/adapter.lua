@@ -19,6 +19,12 @@ local function target(url)
   return (url:gsub("^usql:", ""))
 end
 
+---@param value any
+---@return string|nil
+local function text(value)
+  return type(value) == "string" and value ~= "" and value or nil
+end
+
 ---@class DadbodUsql.Dialect
 ---@field top string|nil row limit after `select`, `%d` for the rows
 ---@field limit string|nil row limit at the end of the query
@@ -177,19 +183,15 @@ function M.tables(url)
   return vim
     .iter(rows)
     :map(function(row)
-      local kind = type(row.Type) == "string" and row.Type:upper() or ""
+      local kind = (text(row.Type) or ""):upper()
+      local name = text(row.Name or row.name)
+      local schema = text(row.Schema or row.schema)
       -- usql already hides system schemas; SQLite still lists its virtual
       -- table modules (fts4, rtree, ...) as system tables
-      local listed = kind ~= "SEQUENCE" and not vim.startswith(kind, "SYSTEM ")
-      local name = row.Name or row.name
-      local schema = row.Schema or row.schema
-      if not listed or type(name) ~= "string" or name == "" then
+      if not name or kind == "SEQUENCE" or vim.startswith(kind, "SYSTEM ") then
         return nil
       end
-      if type(schema) == "string" and schema ~= "" then
-        return schema .. "." .. name
-      end
-      return name
+      return schema and schema .. "." .. name or name
     end)
     :totable()
 end
@@ -211,8 +213,7 @@ local function parse_databases(res)
   return vim
     .iter(rows)
     :map(function(row)
-      local name = row.Catalog
-      return type(name) == "string" and name ~= "" and name or nil
+      return text(row.Catalog)
     end)
     :totable()
 end
