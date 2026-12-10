@@ -12,3 +12,9 @@ endfunction
 function! db#adapter#usql#tables(url) abort
   return v:lua.require'dadbod-usql.adapter'.tables(a:url)
 endfunction
+
+" Skips vim-dadbod's blocking connection check, which only exists to prompt
+" for a password; queries run with --no-password anyway.
+function! db#adapter#usql#auth_input() abort
+  return v:false
+endfunction
