@@ -15,4 +15,11 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
           version: 2.6.0
           args: false
+      - name: Install selene
+        run: |
+          curl -sSfL -o selene.zip https://github.com/Kampfkarren/selene/releases/download/0.33.0/selene-0.33.0-linux.zip
+          unzip -q selene.zip -d "$HOME/.local/bin"
+          rm selene.zip
+          chmod +x "$HOME/.local/bin/selene"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - run: make check
