@@ -108,7 +108,7 @@ local function progress(msg, status, id)
 end
 
 --- Switches the current buffer's connection (`b:db`) to `database`, or to
---- the one picked from usql's `\l`, and sets `b:db_name` to it.
+--- the one picked from usql's `\l`.
 ---@param database string|nil
 function M.pick_database(database)
   local buf = vim.api.nvim_get_current_buf()
@@ -126,7 +126,6 @@ function M.pick_database(database)
       return
     end
     vim.b[buf].db = new_url
-    vim.b[buf].db_name = name
     fetch_completion(buf)
   end
 

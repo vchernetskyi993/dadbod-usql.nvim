@@ -75,7 +75,7 @@ require("dadbod-usql").pick_database()
 require("dadbod-usql").pick_database("reports")
 ```
 
-It switches the buffer's `b:db` by replacing the last path segment of its URL, sets `b:db_name` to the database (e.g. for a statusline), and refreshes [vim-dadbod-completion](https://github.com/kristijanhusak/vim-dadbod-completion), when installed. Databases are listed with usql's `\l`, so only on drivers that support it (e.g. PostgreSQL, SQL Server); on others usql's error is shown.
+It switches the buffer's `b:db` by replacing the last path segment of its URL and refreshes [vim-dadbod-completion](https://github.com/kristijanhusak/vim-dadbod-completion), when installed. Databases are listed with usql's `\l`, so only on drivers that support it (e.g. PostgreSQL, SQL Server); on others usql's error is shown.
 
 Not supported, as the path isn't the database there: Oracle (service name), SQLite and DuckDB (file), and SQL Server URLs with a `database` parameter, which takes precedence over the path.
 
