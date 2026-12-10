@@ -43,3 +43,10 @@ end, {
   end,
   desc = "Set the usql result format (plain/json/csv)",
 })
+
+vim.api.nvim_create_user_command("UsqlDatabase", function(opts)
+  require("dadbod-usql").pick_database(opts.args ~= "" and opts.args or nil)
+end, {
+  nargs = "?",
+  desc = "Switch the buffer's usql connection to another database",
+})

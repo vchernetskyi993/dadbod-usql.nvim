@@ -31,7 +31,7 @@ local default_dialect = { limit = "limit %d", quote = { '"', '"' } }
 -- Other drivers take the default one.
 ---@type table<string, DadbodUsql.Dialect>
 local dialects = {}
-for schemes, dialect in pairs {
+vim.iter(pairs {
   ["sqlserver ms mssql azuresql adodb ad ado oleodbc oo ole tds ax ase sapase"] = {
     top = "top %d",
     quote = { "[", "]" },
@@ -46,11 +46,11 @@ for schemes, dialect in pairs {
     "mymysql zm mymy clickhouse ch bigquery bq databricks br brick bricks",
     "databrick hive hi hive2 impala im spanner sp maxcompute mc",
   }, " ")] = { limit = "limit %d", quote = { "`", "`" } },
-} do
-  for _, scheme in ipairs(vim.split(schemes, " ")) do
+}):each(function(schemes, dialect)
+  vim.iter(vim.split(schemes, " ")):each(function(scheme)
     dialects[scheme] = dialect
-  end
-end
+  end)
+end)
 
 ---@param url string
 ---@return DadbodUsql.Dialect
@@ -68,12 +68,12 @@ local function quote_name(name, quote)
   local open, close = quote[1], quote[2]
   local schema, tbl = name:match("^([^.]+)%.(.+)$")
   local parts = schema and { schema, tbl } or { name }
-  return table.concat(
-    vim.tbl_map(function(part)
+  return vim
+    .iter(parts)
+    :map(function(part)
       return open .. part:gsub(vim.pesc(close), close .. close) .. close
-    end, parts),
-    "."
-  )
+    end)
+    :join(".")
 end
 
 --- Replaces the placeholders of the table helpers with the database's syntax:
@@ -101,12 +101,15 @@ local function expand(url, file)
   }
   local expanded = vim.fn.tempname()
   vim.fn.writefile(
-    vim.tbl_map(function(line)
-      line = line:gsub("{usql_quote ([^}]*)}", function(name)
-        return quote_name(name, d.quote)
+    vim
+      .iter(lines)
+      :map(function(line)
+        line = line:gsub("{usql_quote ([^}]*)}", function(name)
+          return quote_name(name, d.quote)
+        end)
+        return (line:gsub("{(usql_%a+)}", values))
       end)
-      return (line:gsub("{(usql_%a+)}", values))
-    end, lines),
+      :totable(),
     expanded
   )
   return expanded
@@ -144,7 +147,7 @@ function M.input(url, file)
 
   -- usql prints each result set as a single-line JSON array; pretty-print
   -- those lines and pass anything else (status lines) through unchanged
-  local shell = table.concat(vim.tbl_map(vim.fn.shellescape, cmd), " ")
+  local shell = vim.iter(cmd):map(vim.fn.shellescape):join(" ")
   local jq = [[jq -rR 'fromjson? // .']]
   return { "bash", "-c", "set -o pipefail; " .. shell .. " | " .. jq }
 end
@@ -169,22 +172,89 @@ function M.tables(url)
     return {}
   end
 
-  local tables = {}
-  for _, row in ipairs(rows) do
-    local kind = type(row.Type) == "string" and row.Type:upper() or ""
-    -- usql already hides system schemas; SQLite still lists its virtual
-    -- table modules (fts4, rtree, ...) as system tables
-    local listed = kind ~= "SEQUENCE" and not vim.startswith(kind, "SYSTEM ")
-    local name = row.Name or row.name
-    local schema = row.Schema or row.schema
-    if listed and type(name) == "string" and name ~= "" then
-      if type(schema) == "string" and schema ~= "" then
-        name = schema .. "." .. name
+  return vim
+    .iter(rows)
+    :map(function(row)
+      local kind = type(row.Type) == "string" and row.Type:upper() or ""
+      -- usql already hides system schemas; SQLite still lists its virtual
+      -- table modules (fts4, rtree, ...) as system tables
+      local listed = kind ~= "SEQUENCE" and not vim.startswith(kind, "SYSTEM ")
+      local name = row.Name or row.name
+      local schema = row.Schema or row.schema
+      if not listed or type(name) ~= "string" or name == "" then
+        return nil
       end
-      table.insert(tables, name)
-    end
+      if type(schema) == "string" and schema ~= "" then
+        return schema .. "." .. name
+      end
+      return name
+    end)
+    :totable()
+end
+
+---@param res vim.SystemCompleted
+---@return string[]|nil databases
+---@return string|nil err usql's error
+local function parse_databases(res)
+  if res.code ~= 0 then
+    local err = vim.trim(res.stderr or "")
+    return nil, err ~= "" and err or ("usql exited with code " .. res.code)
   end
-  return tables
+
+  local decoded, rows = pcall(vim.json.decode, res.stdout or "")
+  if not decoded or type(rows) ~= "table" then
+    return nil, [[unexpected \l output]]
+  end
+
+  return vim
+    .iter(rows)
+    :map(function(row)
+      local name = row.Catalog
+      return type(name) == "string" and name ~= "" and name or nil
+    end)
+    :totable()
+end
+
+--- Database names from usql's `\l`, on drivers that support it. Runs in the
+--- background; `on_done` is called on the main loop.
+---@param url string
+---@param on_done fun(databases: string[]|nil, err: string|nil)
+function M.databases(url, on_done)
+  local cmd = batch(url)
+  vim.list_extend(cmd, { "--json", "--quiet", "--command", [[\l]] })
+  local ok, err = pcall(
+    vim.system,
+    cmd,
+    { text = true, timeout = 10000 },
+    function(res)
+      vim.schedule(function()
+        on_done(parse_databases(res))
+      end)
+    end
+  )
+  if not ok then
+    on_done(nil, tostring(err))
+  end
+end
+
+--- The URL with its last path segment, the database for most drivers,
+--- replaced by `database`.
+---@param url string
+---@param database string
+---@return string|nil url
+---@return string|nil err
+function M.with_database(url, database)
+  local base, rest = target(url):match("^([^?#]*)(.*)$")
+  local server, path = base:match("^(%a[%w+.-]*://[^/]*)(.*)$")
+  if not server then
+    return nil, "can't set the database of " .. url
+  end
+
+  local segment = database:gsub("[^%w%-._~]", function(c)
+    return ("%%%02X"):format(c:byte())
+  end)
+  path = path:match("^(.*/)[^/]*$") or "/"
+  return "usql:" .. server .. path .. segment .. rest
 end
 
 return M
